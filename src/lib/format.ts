@@ -7,6 +7,16 @@ export const money = (cents: number, opts: { round?: boolean; sign?: boolean } =
   return opts.sign && cents > 0 ? `+${s}` : s
 }
 
+/** Lit un montant tapé par l'utilisateur, en centimes (NaN si illisible). */
+export function parseEuro(input: string): number {
+  let s = input.replace(/[\s€]/g, '').replace('−', '-')
+  if (s.includes(',') && s.includes('.')) s = s.replace(/\./g, '').replace(',', '.') // 1.234,56
+  else if (s.includes(',')) s = s.replace(',', '.') // 1234,56
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '') // 1.234
+  if (!/^-?\d+(\.\d{1,2})?$/.test(s)) return NaN
+  return Math.round(parseFloat(s) * 100)
+}
+
 export const pct = (v: number) => `${v > 0 ? '+' : ''}${Math.round(v)} %`
 
 export const normalize = (s: string) =>

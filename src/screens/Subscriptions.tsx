@@ -5,7 +5,7 @@ import { PageHeader } from '../components/PageHeader'
 import { Segmented, Sheet, useToast } from '../components/ui'
 import { getCategory } from '../lib/categories'
 import { addDays, daysBetween, shortDate, today } from '../lib/dates'
-import { money, uid } from '../lib/format'
+import { money, parseEuro, uid } from '../lib/format'
 import { detectSubscriptions, FREQ_LABEL, isIncome, monthlyCost, nextOccurrence, upcoming } from '../lib/subscriptions'
 import { useStore } from '../store'
 import type { Frequency, Subscription, TxType } from '../types'
@@ -175,7 +175,7 @@ function SubEditor({ sub, initialType, onClose }: { sub: Subscription | null; in
     active: sub?.active ?? true,
     lastUsed: sub?.lastUsed,
   })
-  const cents = Math.round(parseFloat(f.amount.replace(',', '.')) * 100)
+  const cents = Math.abs(parseEuro(f.amount))
   const valid = f.name.trim() && cents > 0
 
   const save = () => {

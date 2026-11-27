@@ -5,7 +5,7 @@ import { Segmented, useToast } from '../components/ui'
 import { downloadBackup, readBackup, type Backup } from '../lib/backup'
 import { getCategory } from '../lib/categories'
 import { balanceAt } from '../lib/stats'
-import { money } from '../lib/format'
+import { money, parseEuro } from '../lib/format'
 import { useStore } from '../store'
 import type { Theme } from '../types'
 
@@ -62,11 +62,11 @@ export function Settings({ onBack }: { onBack: () => void }) {
           className="flex gap-2"
           onSubmit={(e) => {
             e.preventDefault()
-            const cents = Math.round(parseFloat(bal.replace(/\s/g, '').replace(',', '.')) * 100)
-            if (isNaN(cents)) return
+            const cents = parseEuro(bal)
+            if (isNaN(cents)) return toast('Montant illisible, essaie par ex. 1234,56')
             s.setBalance(cents, current)
             setBal('')
-            toast(`Solde ajusté à ${money(cents)}`)
+            toast(`Solde mis à jour : ${money(cents)} ✓`)
           }}
         >
           <div className="relative flex-1">

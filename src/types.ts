@@ -49,6 +49,7 @@ export type Theme = 'system' | 'light' | 'dark'
 export interface Settings {
   theme: Theme
   balanceOffset: number // centimes : solde avant la 1ère opération enregistrée
+  balanceSet?: boolean // l'utilisateur a indiqué son vrai solde
   demoSeeded: boolean
   dismissedSuggestions: string[]
   dismissedReports: string[] // mois YYYY-MM dont le bilan a été fermé

@@ -115,8 +115,14 @@ export function Home({ onTab, onEdit, onCategory }: { onTab: (t: Tab) => void; o
       {/* Résumé du mois */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-500 to-sky-600 p-5 text-white shadow-xl shadow-emerald-600/20">
         <div className="absolute -top-10 -right-10 h-40 w-40 rounded-full bg-white/10" />
-        <div className="text-sm font-medium text-white/80">Solde du mois</div>
-        <div className="num mt-1 text-4xl font-extrabold">{money(tot.net, { sign: true })}</div>
+        <button onClick={() => onTab('reglages')} className="text-left">
+          <div className="text-sm font-medium text-white/80">Sur ton compte</div>
+          <div className="num mt-1 text-4xl font-extrabold">{money(fc.balance)}</div>
+          <div className="mt-0.5 text-xs text-white/80">
+            Ce mois-ci : <b className="num">{money(tot.net, { sign: true })}</b>
+            {!settings.balanceSet && !hasDemo && <span> · touche pour régler ton vrai solde</span>}
+          </div>
+        </button>
         <div className="mt-4 grid grid-cols-2 gap-3">
           <div className="rounded-2xl bg-white/15 p-3">
             <div className="text-xs text-white/80">Dépensé</div>
@@ -131,7 +137,7 @@ export function Home({ onTab, onEdit, onCategory }: { onTab: (t: Tab) => void; o
           <div className="rounded-2xl bg-white/15 p-3">
             <div className="text-xs text-white/80">Revenus</div>
             <div className="num text-lg font-bold">{money(tot.income, { round: true })}</div>
-            <div className="text-[11px] text-white/80">Compte : {money(fc.balance, { round: true })}</div>
+            <div className="text-[11px] text-white/80">ce mois-ci</div>
           </div>
         </div>
         <button onClick={() => onTab('previsions')} className="mt-3 flex w-full items-center justify-between rounded-2xl bg-white/95 px-3 py-2.5 text-sm text-slate-800 transition active:scale-[0.98]">

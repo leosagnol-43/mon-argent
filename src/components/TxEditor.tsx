@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { getCategory } from '../lib/categories'
+import { parseEuro } from '../lib/format'
 import { useStore } from '../store'
 import type { Transaction } from '../types'
 import { CategoryGrid } from './CategoryGrid'
 import { Segmented, Sheet, useToast } from './ui'
 
-const toCents = (s: string) => Math.round(parseFloat(s.replace(',', '.').replace(/[^\d.]/g, '')) * 100)
+const toCents = (s: string) => Math.abs(parseEuro(s))
 
 export function TxEditor({ tx, onClose }: { tx: Transaction | null; onClose: () => void }) {
   const { updateTransaction, deleteTransaction, restoreTransaction } = useStore()

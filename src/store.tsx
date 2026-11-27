@@ -184,7 +184,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         DB.putMany('transactions', linked)
       },
       dismissSuggestion: (key: string) => updateSettings({ dismissedSuggestions: [...ref.current.settings.dismissedSuggestions, key] }),
-      setBalance: (target: number, current: number) => updateSettings({ balanceOffset: ref.current.settings.balanceOffset + (target - current) }),
+      setBalance: (target: number, current: number) => updateSettings({ balanceOffset: ref.current.settings.balanceOffset + (target - current), balanceSet: true }),
       clearDemo: () => {
         const { transactions, subscriptions, settings } = ref.current
         const demoTx = transactions.filter((t) => t.demo).map((t) => t.id)
@@ -192,7 +192,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         set({ transactions: transactions.filter((t) => !t.demo), subscriptions: subscriptions.filter((s) => !s.demo) })
         DB.deleteMany('transactions', demoTx)
         DB.deleteMany('subscriptions', demoSubs)
-        updateSettings({ balanceOffset: settings.demoSeeded ? 0 : settings.balanceOffset, demoSeeded: false, dismissedSuggestions: [], dismissedReports: [] })
+        // Si le solde a été réglé à la main, on le garde tel quel ; sinon on repart de 0.
+        const t = today()
+        const demoNet = transactions.filter((x) => x.demo && x.date <= t).reduce((s, x) => s + (x.type === 'income' ? x.amount : -x.amount), 0)
+        const balanceOffset = settings.balanceSet ? settings.balanceOffset + demoNet : settings.demoSeeded ? 0 : settings.balanceOffset
+        updateSettings({ balanceOffset, demoSeeded: false, dismissedSuggestions: [], dismissedReports: [] })
       },
       loadDemo: () => {
         const demo = makeDemo()
