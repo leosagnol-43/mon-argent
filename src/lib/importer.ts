@@ -38,7 +38,7 @@ export interface ParsedFile {
 export async function readText(file: File) {
   const buf = await file.arrayBuffer()
   const utf8 = new TextDecoder('utf-8').decode(buf)
-  return utf8.includes('�') ? new TextDecoder('windows-1252').decode(buf) : utf8.replace(/^﻿/, '')
+  return utf8.includes(String.fromCharCode(0xfffd)) ? new TextDecoder('windows-1252').decode(buf) : utf8.replace(new RegExp('^' + String.fromCharCode(0xfeff)), '')
 }
 
 /* ---------- Dates ---------- */
