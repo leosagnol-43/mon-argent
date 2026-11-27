@@ -30,13 +30,22 @@ export function ImportSheet({ open, onClose }: { open: boolean; onClose: () => v
     setError('')
     setFileName(f.name)
     try {
-      const p = parseStatement(await readText(f))
+      const isPdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf'
+      // pdf.js n'est chargé que pour les PDF (gros fichier)
+      const p = isPdf ? await (await import('../lib/pdfStatement')).parsePdfStatement(await f.arrayBuffer()) : parseStatement(await readText(f))
       if (!p) throw new Error()
       setParsed(p)
       setRows(enrich(p.rows, transactions, rules))
-      if (!p.rows.length) setError(p.format === 'CSV' ? "Je n'ai pas reconnu les colonnes : indique-les ci-dessous." : 'Aucune opération trouvée dans ce fichier.')
+      if (!p.rows.length)
+        setError(
+          p.format === 'CSV'
+            ? "Je n'ai pas reconnu les colonnes : indique-les ci-dessous."
+            : p.format === 'PDF'
+              ? "Aucune opération trouvée dans ce PDF. S'il s'agit d'un scan (image), il ne peut pas être lu : essaie l'export CSV depuis le site de ta banque."
+              : 'Aucune opération trouvée dans ce fichier.',
+        )
     } catch {
-      setError('Fichier illisible. Exporte tes opérations au format CSV, OFX ou QIF depuis ta banque.')
+      setError('Fichier illisible. Utilise un relevé PDF de ta banque, ou un export CSV, OFX ou QIF.')
     } finally {
       if (file.current) file.current.value = ''
     }
@@ -91,13 +100,18 @@ export function ImportSheet({ open, onClose }: { open: boolean; onClose: () => v
           <button onClick={() => file.current?.click()} className="flex w-full flex-col items-center gap-2 rounded-3xl border-2 border-dashed border-slate-300 px-4 py-8 text-center transition hover:border-emerald-500 dark:border-white/15">
             <Icon name="upload" size={30} className="text-emerald-500" />
             <span className="font-semibold">Choisir le fichier de ta banque</span>
-            <span className="text-sm muted">CSV, OFX ou QIF</span>
+            <span className="text-sm muted">Relevé PDF, CSV, OFX ou QIF</span>
           </button>
-          <input ref={file} type="file" accept=".csv,.txt,.ofx,.qfx,.qif,text/csv" className="hidden" onChange={(e) => load(e.target.files?.[0])} />
+          <input ref={file} type="file" accept=".pdf,.csv,.txt,.ofx,.qfx,.qif,application/pdf,text/csv" className="hidden" onChange={(e) => load(e.target.files?.[0])} />
           {error && <p className="rounded-2xl bg-rose-500/10 p-3 text-sm text-rose-600 dark:text-rose-400">{error}</p>}
           <div className="rounded-2xl bg-slate-50 p-3 text-sm dark:bg-white/5">
             <p className="font-semibold">Où trouver ce fichier ?</p>
-            <p className="mt-1 muted">Sur le site de ta banque (souvent plus simple que l'appli) : ton compte → « Télécharger » ou « Exporter mes opérations » → choisis une période et le format <b>CSV</b> (ou OFX / Money / Quicken).</p>
+            <p className="mt-1 muted">
+              <b>Le plus simple :</b> dans l'appli de ta banque, ouvre un <b>relevé de compte PDF</b> → Partager → Enregistrer dans Fichiers, puis choisis-le ici.
+            </p>
+            <p className="mt-1 muted">
+              <b>Le plus fiable :</b> sur le site de ta banque, « Télécharger mes opérations » au format <b>CSV</b> (ou OFX / Money / Quicken).
+            </p>
             <p className="mt-2 muted">Le fichier est lu sur ton appareil uniquement, rien n'est envoyé.</p>
           </div>
         </div>

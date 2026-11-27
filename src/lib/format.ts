@@ -9,7 +9,7 @@ export const money = (cents: number, opts: { round?: boolean; sign?: boolean } =
 
 /** Lit un montant tapé par l'utilisateur, en centimes (NaN si illisible). */
 export function parseEuro(input: string): number {
-  let s = input.replace(/[\s€]/g, '').replace('−', '-')
+  let s = input.replace(/[\s€]/g, '').replace('−', '-').replace(/^\+/, '')
   if (s.includes(',') && s.includes('.')) s = s.replace(/\./g, '').replace(',', '.') // 1.234,56
   else if (s.includes(',')) s = s.replace(',', '.') // 1234,56
   else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '') // 1.234

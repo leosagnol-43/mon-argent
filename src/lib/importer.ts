@@ -26,7 +26,7 @@ export interface CsvMapping {
 }
 
 export interface ParsedFile {
-  format: 'CSV' | 'OFX' | 'QIF'
+  format: 'CSV' | 'OFX' | 'QIF' | 'PDF'
   rows: Omit<ImportRow, 'key' | 'categoryId' | 'duplicate' | 'selected' | 'label'>[]
   // pour le CSV : de quoi refaire le mapping à la main
   table?: string[][]
@@ -62,7 +62,7 @@ export function parseDate(s: string): string | null {
 }
 
 /* ---------- Nettoyage des libellés bancaires ---------- */
-const PREFIX = /^(paiement par carte|paiement cb|achat cb|facture carte|carte|cb|prlv sepa|prelevement sepa|prelevement|prlv|vir(ement)? (sepa )?(inst(antane)? )?(recu|emis)?|vir(ement)?( sepa)?|retrait dab|retrait|avoir|remise cheque|cheque)\b[\s:]*/i
+const PREFIX = /^(paiement par carte|paiement carte|paiement cb|paiement|achat cb|achat|facture carte|carte|cb|prlv sepa|pr[ée]l[èe]vement( sepa)?|prlv|vir(ement)? (sepa )?(inst(antan[ée])? )?(re[çc]u|[ée]mis)( de)?|vir(ement)?( sepa)?( en votre faveur)?|retrait dab|retrait|avoir|remise ch[èe]que|ch[èe]que)(?=\s|:|$)[\s:]*/i
 export function cleanLabel(raw: string): string {
   let s = raw.replace(/\s+/g, ' ').trim()
   if (/^retrait\b/i.test(s)) return 'Retrait espèces'
