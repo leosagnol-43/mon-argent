@@ -26,6 +26,12 @@ Dans le +, les boutons **− Dépense / + Revenu** et **🔁 Récurrent** (chaqu
 
 Corrige une catégorie (dans l'aperçu ou en modifiant une opération) : l'appli s'en souvient pour ce libellé.
 
+## Import de relevés bancaires
+
+Historique → **Importer** (ou Réglages → Relevé bancaire). Formats : **CSV** (colonnes reconnues automatiquement :
+date, libellé, montant ou débit/crédit, encodage UTF-8 ou Windows-1252), **OFX**, **QIF**.
+Les libellés bancaires sont nettoyés et catégorisés ; les opérations déjà saisies (même montant, ±3 jours) sont décochées.
+
 ## Architecture
 
 ```

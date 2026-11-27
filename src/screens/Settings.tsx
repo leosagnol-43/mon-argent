@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Icon } from '../components/icons'
+import { ImportSheet } from '../components/ImportSheet'
 import { PageHeader } from '../components/PageHeader'
 import { Segmented, useToast } from '../components/ui'
 import { downloadBackup, readBackup, type Backup } from '../lib/backup'
@@ -17,6 +18,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
   const [bal, setBal] = useState('')
   const [pending, setPending] = useState<Backup | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
+  const [importing, setImporting] = useState(false)
   const rules = [...s.rules.entries()].sort((a, b) => a[0].localeCompare(b[0]))
 
   const exportNow = async () => {
@@ -77,6 +79,13 @@ export function Settings({ onBack }: { onBack: () => void }) {
             Ajuster
           </button>
         </form>
+      </Section>
+
+      <Section title="Relevé bancaire" text="Importe les opérations exportées depuis ta banque (CSV, OFX, QIF). Les doublons avec tes saisies sont repérés.">
+        <button className="btn-soft w-full" onClick={() => setImporting(true)}>
+          <Icon name="upload" size={18} /> Importer un relevé
+        </button>
+        <ImportSheet open={importing} onClose={() => setImporting(false)} />
       </Section>
 
       <Section title="Sauvegarde" text="Tes données restent sur ce téléphone. Exporte une sauvegarde de temps en temps (et garde-la sur ton cloud) pour ne rien perdre.">

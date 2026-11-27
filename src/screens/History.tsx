@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Icon } from '../components/icons'
+import { ImportSheet } from '../components/ImportSheet'
 import { PageHeader } from '../components/PageHeader'
 import { TxRow } from '../components/TxRow'
 import { Empty } from '../components/ui'
@@ -14,6 +15,7 @@ export function History({ onEdit, category, setCategory }: { onEdit: (t: Transac
   const { transactions } = useStore()
   const [month, setMonth] = useState(currentMonth())
   const [query, setQuery] = useState('')
+  const [importing, setImporting] = useState(false)
   const q = normalize(query)
 
   const list = useMemo(() => {
@@ -37,7 +39,15 @@ export function History({ onEdit, category, setCategory }: { onEdit: (t: Transac
 
   return (
     <div className="space-y-3">
-      <PageHeader title="Historique" />
+      <PageHeader
+        title="Historique"
+        right={
+          <button onClick={() => setImporting(true)} className="btn-soft mb-1 !rounded-full !py-2 text-sm">
+            <Icon name="upload" size={16} /> Importer
+          </button>
+        }
+      />
+      <ImportSheet open={importing} onClose={() => setImporting(false)} />
 
       <div className="relative">
         <Icon name="search" size={18} className="absolute top-1/2 left-4 -translate-y-1/2 muted" />

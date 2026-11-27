@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Icon } from './icons'
 
 /* ---------- Toasts ---------- */
@@ -54,7 +55,8 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
   if (!open) return null
-  return (
+  // Portail vers <body> : la fenêtre passe toujours au-dessus de la page et de la barre du bas.
+  return createPortal(
     <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center">
       <div className="absolute inset-0 animate-[fade_.2s] bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
       <div className="relative max-h-[92dvh] w-full max-w-lg animate-up overflow-y-auto rounded-t-[28px] bg-white px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl sm:animate-pop sm:rounded-[28px] dark:bg-slate-900">
@@ -69,7 +71,8 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         )}
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

@@ -26,6 +26,8 @@ export interface Store extends State {
   forgetRule: (key: string) => void
   saveSubscription: (s: Subscription) => void
   addRecurring: (s: Subscription) => Transaction | null
+  importTransactions: (list: Omit<Transaction, 'id' | 'createdAt'>[]) => string[]
+  removeTransactions: (ids: string[]) => void
   deleteSubscription: (id: string) => void
   acceptSuggestion: (s: SubSuggestion) => void
   dismissSuggestion: (key: string) => void
@@ -168,6 +170,35 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         runDue()
         return tx
       },
+      /**
+       * Importe un relevé. Si l'utilisateur avait réglé son solde, les opérations antérieures
+       * à ce réglage y sont déjà incluses : on compense pour que le solde affiché ne bouge pas.
+       */
+      importTransactions: (list: Omit<Transaction, 'id' | 'createdAt'>[]) => {
+        const now = Date.now()
+        const txs: Transaction[] = list.map((t, i) => ({ ...t, id: uid(), createdAt: now + i }))
+        set({ transactions: [...ref.current.transactions, ...txs] })
+        DB.putMany('transactions', txs)
+        const s = ref.current.settings
+        const cutoff = s.balanceSet ? (s.balanceSetAt ?? today()) : null
+        if (cutoff) {
+          const net = txs.filter((t) => t.date <= cutoff).reduce((a, t) => a + (t.type === 'income' ? t.amount : -t.amount), 0)
+          if (net) updateSettings({ balanceOffset: s.balanceOffset - net })
+        }
+        return txs.map((t) => t.id)
+      },
+      removeTransactions: (ids: string[]) => {
+        const set_ = new Set(ids)
+        const s = ref.current.settings
+        const cutoff = s.balanceSet ? (s.balanceSetAt ?? today()) : null
+        const removed = ref.current.transactions.filter((t) => set_.has(t.id))
+        set({ transactions: ref.current.transactions.filter((t) => !set_.has(t.id)) })
+        DB.deleteMany('transactions', ids)
+        if (cutoff) {
+          const net = removed.filter((t) => t.date <= cutoff).reduce((a, t) => a + (t.type === 'income' ? t.amount : -t.amount), 0)
+          if (net) updateSettings({ balanceOffset: ref.current.settings.balanceOffset + net })
+        }
+      },
       deleteSubscription: (id: string) => {
         set({ subscriptions: ref.current.subscriptions.filter((x) => x.id !== id) })
         DB.deleteMany('subscriptions', [id])
@@ -184,7 +215,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         DB.putMany('transactions', linked)
       },
       dismissSuggestion: (key: string) => updateSettings({ dismissedSuggestions: [...ref.current.settings.dismissedSuggestions, key] }),
-      setBalance: (target: number, current: number) => updateSettings({ balanceOffset: ref.current.settings.balanceOffset + (target - current), balanceSet: true }),
+      setBalance: (target: number, current: number) => updateSettings({ balanceOffset: ref.current.settings.balanceOffset + (target - current), balanceSet: true, balanceSetAt: today() }),
       clearDemo: () => {
         const { transactions, subscriptions, settings } = ref.current
         const demoTx = transactions.filter((t) => t.demo).map((t) => t.id)
