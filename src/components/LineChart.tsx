@@ -2,13 +2,15 @@ import { useRef, useState } from 'react'
 import { money } from '../lib/format'
 
 interface Point {
-  day: number
   value: number
   projected: boolean
 }
 
-/** Courbe du solde : réel en trait plein, prévision en pointillés, avec curseur au doigt. */
-export function BalanceChart({ points, monthName, monthShort }: { points: Point[]; monthName: string; monthShort: string }) {
+/**
+ * Courbe du solde : réel en trait plein, prévision en pointillés, avec curseur au doigt.
+ * `ticks` : repères de l'axe (index du point + libellé) ; `tip(i)` : libellé de la bulle.
+ */
+export function BalanceChart({ points, ticks, tip, label, low }: { points: Point[]; ticks: { i: number; label: string }[]; tip: (i: number) => string; label: string; low?: number }) {
   const ref = useRef<SVGSVGElement>(null)
   const [hover, setHover] = useState<number | null>(null)
   if (points.length < 2) return null
@@ -24,15 +26,17 @@ export function BalanceChart({ points, monthName, monthShort }: { points: Point[
   const span = max - min || 1
   min -= span * 0.08
   max += span * 0.08
-  const x = (d: number) => padL + ((d - 1) / (points.length - 1)) * (W - padL - padR)
+  const x = (i: number) => padL + (i / (points.length - 1)) * (W - padL - padR)
   const y = (v: number) => padT + (1 - (v - min) / (max - min)) * (H - padT - padB)
-  const real = points.filter((p) => !p.projected)
-  const proj = points.filter((p) => p.projected)
-  const path = (ps: Point[]) => ps.map((p, i) => `${i ? 'L' : 'M'}${x(p.day).toFixed(1)},${y(p.value).toFixed(1)}`).join('')
+  const idx = points.map((p, i) => ({ ...p, i }))
+  const real = idx.filter((p) => !p.projected)
+  const proj = idx.filter((p) => p.projected)
+  const path = (ps: typeof idx) => ps.map((p, n) => `${n ? 'L' : 'M'}${x(p.i).toFixed(1)},${y(p.value).toFixed(1)}`).join('')
   const lastReal = real[real.length - 1]
-  const projPath = lastReal && proj.length ? path([lastReal, ...proj]) : ''
-  const area = real.length ? `${path(real)}L${x(lastReal.day)},${y(min)}L${x(real[0].day)},${y(min)}Z` : ''
-  const end = points[points.length - 1]
+  const projPath = lastReal && proj.length ? path([lastReal, ...proj]) : proj.length ? path(proj) : ''
+  const area = real.length ? `${path(real)}L${x(lastReal.i)},${y(min)}L${x(real[0].i)},${y(min)}Z` : ''
+  const end = idx[idx.length - 1]
+  const lowP = low !== undefined ? idx[low] : undefined
   const h = hover !== null ? points[hover] : null
 
   const onMove = (e: React.PointerEvent) => {
@@ -52,7 +56,7 @@ export function BalanceChart({ points, monthName, monthShort }: { points: Point[
         onPointerDown={onMove}
         onPointerLeave={() => setHover(null)}
         role="img"
-        aria-label={`Solde prévu jusqu'à la fin de ${monthName}`}
+        aria-label={label}
       >
         <defs>
           <linearGradient id="bal-area" x1="0" y1="0" x2="0" y2="1">
@@ -69,27 +73,35 @@ export function BalanceChart({ points, monthName, monthShort }: { points: Point[
         <path d={area} fill="url(#bal-area)" />
         <path d={path(real)} fill="none" stroke="#10b981" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         {projPath && <path d={projPath} fill="none" className={end.value < 0 ? 'stroke-rose-500' : 'stroke-sky-500'} strokeWidth={2} strokeDasharray="4 4" strokeLinecap="round" />}
-        {lastReal && <circle cx={x(lastReal.day)} cy={y(lastReal.value)} r={4.5} fill="#10b981" className="stroke-white dark:stroke-slate-900" strokeWidth={2} />}
-        <circle cx={x(end.day)} cy={y(end.value)} r={4} className={`${end.value < 0 ? 'fill-rose-500' : 'fill-sky-500'} stroke-white dark:stroke-slate-900`} strokeWidth={2} />
-        {[1, Math.ceil(points.length / 2), points.length].map((d) => (
-          <text key={d} x={x(d)} y={H - 6} textAnchor={d === 1 ? 'start' : d === points.length ? 'end' : 'middle'} className="fill-slate-400 text-[10px]">
-            {d} {monthShort}
+        {lastReal && <circle cx={x(lastReal.i)} cy={y(lastReal.value)} r={4.5} fill="#10b981" className="stroke-white dark:stroke-slate-900" strokeWidth={2} />}
+        <circle cx={x(end.i)} cy={y(end.value)} r={4} className={`${end.value < 0 ? 'fill-rose-500' : 'fill-sky-500'} stroke-white dark:stroke-slate-900`} strokeWidth={2} />
+        {lowP && lowP.i !== end.i && (
+          <g>
+            <circle cx={x(lowP.i)} cy={y(lowP.value)} r={3.5} className={lowP.value < 0 ? 'fill-rose-500' : 'fill-amber-500'} />
+            <text x={x(lowP.i)} y={y(lowP.value) + 14} textAnchor={lowP.i > points.length * 0.8 ? 'end' : lowP.i < points.length * 0.2 ? 'start' : 'middle'} className={`text-[9px] font-semibold ${lowP.value < 0 ? 'fill-rose-500' : 'fill-amber-500'}`} style={{ paintOrder: 'stroke' }} stroke="var(--chart-bg, transparent)">
+              point bas
+            </text>
+          </g>
+        )}
+        {ticks.map((t, n) => (
+          <text key={t.i} x={x(t.i)} y={H - 6} textAnchor={n === 0 && t.i === 0 ? 'start' : t.i === points.length - 1 ? 'end' : 'middle'} className="fill-slate-400 text-[10px]">
+            {t.label}
           </text>
         ))}
         {h && (
           <g>
-            <line x1={x(h.day)} x2={x(h.day)} y1={padT - 6} y2={H - padB} className="stroke-slate-400/60" strokeWidth={1} />
-            <circle cx={x(h.day)} cy={y(h.value)} r={4} className="fill-white stroke-slate-700 dark:fill-slate-900 dark:stroke-slate-200" strokeWidth={2} />
+            <line x1={x(hover!)} x2={x(hover!)} y1={padT - 6} y2={H - padB} className="stroke-slate-400/60" strokeWidth={1} />
+            <circle cx={x(hover!)} cy={y(h.value)} r={4} className="fill-white stroke-slate-700 dark:fill-slate-900 dark:stroke-slate-200" strokeWidth={2} />
           </g>
         )}
       </svg>
       {h && (
         <div
           className="pointer-events-none absolute top-0 rounded-xl bg-slate-900 px-2.5 py-1.5 text-xs text-white shadow-lg dark:bg-slate-700"
-          style={{ left: `${(x(h.day) / W) * 100}%`, transform: `translateX(${h.day > points.length / 2 ? '-105%' : '5%'})` }}
+          style={{ left: `${(x(hover!) / W) * 100}%`, transform: `translateX(${hover! > points.length / 2 ? '-105%' : '5%'})` }}
         >
           <div className="opacity-70">
-            {h.day} {monthName} {h.projected ? '· prévu' : ''}
+            {tip(hover!)} {h.projected ? '· prévu' : ''}
           </div>
           <div className="num font-semibold">{money(h.value, { round: true })}</div>
         </div>

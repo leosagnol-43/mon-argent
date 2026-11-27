@@ -1,4 +1,4 @@
-import { addDays, currentMonth, daysBetween, daysInMonth, today } from './dates'
+import { addDays, addMonths, currentMonth, daysBetween, daysInMonth, monthKey, today } from './dates'
 import { balanceAt } from './stats'
 import { isIncome, signed, upcoming, type Upcoming } from './subscriptions'
 import type { Subscription, Transaction } from '../types'
@@ -75,4 +75,82 @@ export function forecast(txs: Transaction[], subs: Subscription[], offset: numbe
     curve.push({ day: d, value: Math.round(balance - rate * (d - day) + recurring), projected: true })
   }
   return { balance, upcomingSubs, upcomingTotal, upcomingIncomes, upcomingIncomeTotal, dailyRate: rate, daysLeft, projectedSpend, endBalance, perDay, tone, curve }
+}
+
+export interface MonthProjection {
+  key: string
+  income: number // revenus récurrents prévus
+  recurring: number // dépenses récurrentes prévues
+  variable: number // dépenses courantes estimées (rythme moyen)
+  endBalance: number
+}
+
+export interface LongForecast {
+  balance: number
+  endDate: string
+  endBalance: number
+  dailyRate: number
+  points: { date: string; value: number; projected: boolean }[]
+  months: MonthProjection[]
+  low: { date: string; value: number }
+  monthlySaving: number // évolution moyenne par mois
+}
+
+/**
+ * Projection sur plusieurs mois : solde actuel, + revenus récurrents, − dépenses récurrentes,
+ * − dépenses courantes au rythme moyen (ajustable avec `rateFactor`, ex. 0.9 = −10 %).
+ */
+export function forecastLong(txs: Transaction[], subs: Subscription[], offset: number, months: number, rateFactor = 1): LongForecast {
+  const t = today()
+  const curKey = currentMonth()
+  const endKey = addMonths(curKey, months)
+  const endDate = `${endKey}-${String(daysInMonth(endKey)).padStart(2, '0')}`
+  const balance = balanceAt(txs, offset, t)
+  const rate = dailyRate(txs, t) * rateFactor
+  const byDate = new Map<string, Upcoming[]>()
+  for (const u of upcoming(subs, addDays(t, 1), endDate)) byDate.set(u.date, [...(byDate.get(u.date) ?? []), u])
+
+  // Début : le réel depuis le 1er du mois en cours
+  const points: LongForecast['points'] = []
+  let run = balanceAt(txs, offset, addDays(`${curKey}-01`, -1))
+  const real = new Map<string, number>()
+  for (const x of txs) if (x.date.startsWith(curKey) && x.date <= t) real.set(x.date, (real.get(x.date) ?? 0) + (x.type === 'income' ? x.amount : -x.amount))
+  for (let d = `${curKey}-01`; d <= t; d = addDays(d, 1)) {
+    run += real.get(d) ?? 0
+    points.push({ date: d, value: run, projected: false })
+  }
+
+  const monthsOut: MonthProjection[] = []
+  let cur: MonthProjection = { key: curKey, income: 0, recurring: 0, variable: 0, endBalance: balance }
+  let bal = balance
+  let low = { date: t, value: balance }
+  for (let d = addDays(t, 1); d <= endDate; d = addDays(d, 1)) {
+    if (monthKey(d) !== cur.key) {
+      monthsOut.push(cur)
+      cur = { key: monthKey(d), income: 0, recurring: 0, variable: 0, endBalance: bal }
+    }
+    bal -= rate
+    cur.variable += rate
+    for (const u of byDate.get(d) ?? []) {
+      bal += signed(u.sub)
+      if (isIncome(u.sub)) cur.income += u.sub.amount
+      else cur.recurring += u.sub.amount
+    }
+    cur.endBalance = bal
+    if (bal < low.value) low = { date: d, value: bal }
+    points.push({ date: d, value: Math.round(bal), projected: true })
+  }
+  monthsOut.push(cur)
+  const full = monthsOut.slice(1)
+  const monthlySaving = full.length ? (full[full.length - 1].endBalance - monthsOut[0].endBalance) / full.length : 0
+  return {
+    balance,
+    endDate,
+    endBalance: Math.round(bal),
+    dailyRate: rate,
+    points,
+    months: monthsOut.map((m) => ({ ...m, variable: Math.round(m.variable), endBalance: Math.round(m.endBalance) })),
+    low: { date: low.date, value: Math.round(low.value) },
+    monthlySaving: Math.round(monthlySaving),
+  }
 }
