@@ -52,6 +52,12 @@ src/
   screens/            Home, History, Subscriptions, Forecast, Settings
 ```
 
+## Mise en ligne (GitHub Pages)
+
+Chaque push sur `main` construit et publie l'appli via `.github/workflows/deploy.yml`.
+Une seule fois : dépôt → **Settings → Pages → Source : GitHub Actions**.
+L'appli est alors sur `https://<utilisateur>.github.io/mon-argent/`.
+
 ## Installer sur le téléphone
 
 Une PWA doit être servie en **HTTPS** pour être installable et marcher hors ligne. Le plus simple :
