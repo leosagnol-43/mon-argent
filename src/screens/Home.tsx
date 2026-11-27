@@ -160,7 +160,7 @@ export function Home({ onTab, onEdit, onCategory }: { onTab: (t: Tab) => void; o
       {soon.length > 0 && (
         <button onClick={() => onTab('abonnements')} className="card block w-full text-left">
           <div className="mb-2 flex items-center gap-2 font-semibold">
-            <Icon name="bell" size={18} className="text-amber-500" /> Prélèvements des 7 prochains jours
+            <Icon name="bell" size={18} className="text-amber-500" /> À venir dans les 7 prochains jours
           </div>
           <div className="space-y-1.5">
             {soon.slice(0, 4).map((u) => (
@@ -168,7 +168,10 @@ export function Home({ onTab, onEdit, onCategory }: { onTab: (t: Tab) => void; o
                 <span>{getCategory(u.sub.categoryId).icon}</span>
                 <span className="flex-1">{u.sub.name}</span>
                 <span className="muted">{shortDate(u.date)}</span>
-                <span className="num w-20 text-right font-semibold">{money(u.sub.amount)}</span>
+                <span className={`num w-20 text-right font-semibold ${u.sub.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : ''}`}>
+                  {u.sub.type === 'income' ? '+' : ''}
+                  {money(u.sub.amount)}
+                </span>
               </div>
             ))}
           </div>

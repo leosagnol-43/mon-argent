@@ -47,7 +47,7 @@ export function generateDue(subs: Subscription[], t = today()) {
       newTx.push({
         id: uid(),
         amount: s.amount,
-        type: 'expense',
+        type: s.type ?? 'expense',
         label: s.name,
         categoryId: s.categoryId,
         date,
@@ -60,6 +60,10 @@ export function generateDue(subs: Subscription[], t = today()) {
   }
   return { newTx, updatedSubs }
 }
+
+export const isIncome = (s: Subscription) => s.type === 'income'
+/** Montant signé : + pour un revenu, − pour une dépense. */
+export const signed = (s: Subscription) => (isIncome(s) ? s.amount : -s.amount)
 
 export interface Upcoming {
   sub: Subscription
@@ -77,6 +81,7 @@ export interface SubSuggestion {
   label: string
   amount: number
   categoryId: string
+  type: 'expense' | 'income'
   day: number
 }
 
@@ -85,8 +90,8 @@ export function detectSubscriptions(txs: Transaction[], subs: Subscription[], di
   const known = new Set(subs.map((s) => normalize(s.name)))
   const groups = new Map<string, Transaction[]>()
   for (const t of txs) {
-    if (t.type !== 'expense' || t.subscriptionId || !t.label) continue
-    const key = `${normalize(t.label)}|${t.amount}`
+    if (t.subscriptionId || !t.label) continue
+    const key = `${normalize(t.label)}|${t.amount}${t.type === 'income' ? '|+' : ''}`
     const g = groups.get(key)
     if (g) g.push(t)
     else groups.set(key, [t])
@@ -103,7 +108,7 @@ export function detectSubscriptions(txs: Transaction[], subs: Subscription[], di
     if (last < recent) continue
     if (!months.some((m, i) => i > 0 && addMonths(months[i - 1], 1) === m)) continue
     const latest = list.reduce((a, b) => (a.date > b.date ? a : b))
-    out.push({ key, label: latest.label, amount: latest.amount, categoryId: latest.categoryId, day: fromISO(latest.date).getDate() })
+    out.push({ key, label: latest.label, amount: latest.amount, categoryId: latest.categoryId, type: latest.type, day: fromISO(latest.date).getDate() })
   }
   return out
 }

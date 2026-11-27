@@ -22,6 +22,7 @@ export interface Subscription {
   day: number // jour du mois (1-31) ; pour hebdo : jour de la semaine 1=lundi … 7=dimanche
   month?: number // pour annuel : 1-12
   categoryId: string
+  type?: TxType // 'income' = revenu automatique (salaire, CAF…) ; absent = dépense
   startDate: string // YYYY-MM-DD
   lastGenerated?: string // dernière échéance comptabilisée
   lastUsed?: string // dernière fois que l'utilisateur dit l'avoir utilisé

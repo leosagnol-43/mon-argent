@@ -51,6 +51,7 @@ export function Forecast({ onTab }: { onTab: (t: Tab) => void }) {
       <div className="card space-y-2.5 text-sm">
         <h2 className="mb-1 font-bold">Le calcul</h2>
         <Line label="Solde actuel du compte" value={money(fc.balance)} />
+        {fc.upcomingIncomes.length > 0 && <Line label={`Revenus automatiques à venir (${fc.upcomingIncomes.length})`} value={<span className="text-emerald-600 dark:text-emerald-400">+ {money(fc.upcomingIncomeTotal)}</span>} />}
         <Line label={`Abonnements à venir (${fc.upcomingSubs.length})`} value={`− ${money(fc.upcomingTotal)}`} />
         <Line label={`Dépenses au rythme moyen (${money(fc.dailyRate, { round: true })} × ${fc.daysLeft - 1} j)`} value={`− ${money(fc.projectedSpend)}`} />
         <div className="border-t border-slate-100 pt-2.5 dark:border-white/10">
@@ -61,15 +62,18 @@ export function Forecast({ onTab }: { onTab: (t: Tab) => void }) {
         </button>
       </div>
 
-      {fc.upcomingSubs.length > 0 && (
+      {fc.upcomingSubs.length + fc.upcomingIncomes.length > 0 && (
         <div className="card">
-          <h2 className="mb-2 font-bold">Prélèvements d'ici la fin du mois</h2>
-          {fc.upcomingSubs.map((u) => (
+          <h2 className="mb-2 font-bold">D'ici la fin du mois</h2>
+          {[...fc.upcomingIncomes, ...fc.upcomingSubs].sort((a, b) => a.date.localeCompare(b.date)).map((u) => (
             <div key={u.sub.id + u.date} className="flex items-center gap-2 py-1.5 text-sm">
               <span>{getCategory(u.sub.categoryId).icon}</span>
               <span className="flex-1">{u.sub.name}</span>
               <span className="muted">{shortDate(u.date)}</span>
-              <span className="num w-20 text-right font-semibold">{money(u.sub.amount)}</span>
+              <span className={`num w-20 text-right font-semibold ${u.sub.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : ''}`}>
+                {u.sub.type === 'income' ? '+' : ''}
+                {money(u.sub.amount)}
+              </span>
             </div>
           ))}
         </div>

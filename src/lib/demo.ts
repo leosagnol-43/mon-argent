@@ -26,7 +26,6 @@ export function makeDemo(): { transactions: Transaction[]; subscriptions: Subscr
     const weekend = wd >= 5
     const dom = Number(d.slice(8))
     const isCur = d.startsWith(currentMonth())
-    if (dom === 1) add(d, 195000, 'Salaire', 'revenus', 'income')
     if (r() < (weekend ? 0.45 : 0.18)) add(d, between(30, 95), pick(['Carrefour', 'Leclerc', 'Lidl', 'Monoprix']), 'courses')
     if (r() < (weekend ? 0.75 : 0.22) * (isCur ? 1.35 : 1)) add(d, between(8, weekend ? 38 : 16), pick(['Kebab', 'Mcdo', 'Sushi', 'Pizza', 'Resto', 'Burger']), 'restos')
     if (!weekend && r() < 0.35) add(d, 250, 'Café', 'restos')
@@ -54,6 +53,8 @@ export function makeDemo(): { transactions: Transaction[]; subscriptions: Subscr
     ...extra,
   })
   const subscriptions = [
+    sub('Salaire', 195000, 1, 'revenus', 0, { type: 'income' }),
+    sub('CAF', 11800, 28, 'revenus', 0, { type: 'income' }),
     sub('Loyer', 65000, 3, 'logement', 0),
     sub('Netflix', 1349, 5, 'abonnements', 2),
     sub('Spotify', 1199, 12, 'abonnements', 0),

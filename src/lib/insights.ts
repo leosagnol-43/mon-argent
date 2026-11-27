@@ -52,7 +52,7 @@ export function computeInsights(txs: Transaction[], subs: Subscription[], fc: Fo
   }
 
   // 4. Abonnements oubliés
-  const unused = subs.filter((s) => s.active && daysBetween(s.lastUsed ?? s.startDate, t) > 60)
+  const unused = subs.filter((s) => s.active && s.type !== 'income' && daysBetween(s.lastUsed ?? s.startDate, t) > 60)
   if (unused.length)
     out.push({
       id: 'unused',
@@ -76,7 +76,7 @@ export function computeInsights(txs: Transaction[], subs: Subscription[], fc: Fo
   }
 
   // 6. Coût annuel des abonnements
-  const active = subs.filter((s) => s.active && s.categoryId !== 'logement')
+  const active = subs.filter((s) => s.active && s.type !== 'income' && s.categoryId !== 'logement')
   if (active.length) {
     const year = active.reduce((s, x) => s + monthlyCost(x), 0) * 12
     out.push({ id: 'subs', icon: '🔁', tone: 'info', title: `Tes abonnements te coûtent ${money(year, { round: true })}/an`, text: `${active.length} abonnement${active.length > 1 ? 's' : ''}, soit ${money(year / 12, { round: true })} par mois.` })

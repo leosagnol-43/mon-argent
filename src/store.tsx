@@ -158,10 +158,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       acceptSuggestion: (s: SubSuggestion) => {
         const t = today()
-        const sub: Subscription = { id: uid(), name: s.label, amount: s.amount, frequency: 'monthly', day: s.day, categoryId: s.categoryId === 'autres' ? 'abonnements' : s.categoryId, startDate: t, lastGenerated: t, lastUsed: t, active: true }
+        const sub: Subscription = { id: uid(), name: s.label, amount: s.amount, type: s.type, frequency: 'monthly', day: s.day, categoryId: s.type === 'income' ? 'revenus' : s.categoryId === 'autres' ? 'abonnements' : s.categoryId, startDate: t, lastGenerated: t, lastUsed: t, active: true }
         // rattache les anciennes saisies à l'abonnement
         const key = s.key
-        const linked = ref.current.transactions.filter((x) => !x.subscriptionId && `${normalize(x.label)}|${x.amount}` === key).map((x) => ({ ...x, subscriptionId: sub.id }))
+        const linked = ref.current.transactions.filter((x) => !x.subscriptionId && `${normalize(x.label)}|${x.amount}${x.type === 'income' ? '|+' : ''}` === key).map((x) => ({ ...x, subscriptionId: sub.id }))
         const map = new Map(linked.map((x) => [x.id, x]))
         set({ subscriptions: [...ref.current.subscriptions, sub], transactions: ref.current.transactions.map((x) => map.get(x.id) ?? x) })
         DB.putMany('subscriptions', [sub])

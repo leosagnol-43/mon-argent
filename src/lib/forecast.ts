@@ -1,14 +1,16 @@
 import { addDays, currentMonth, daysBetween, daysInMonth, today } from './dates'
 import { balanceAt } from './stats'
-import { upcoming, type Upcoming } from './subscriptions'
+import { isIncome, signed, upcoming, type Upcoming } from './subscriptions'
 import type { Subscription, Transaction } from '../types'
 
 export type Tone = 'good' | 'warn' | 'bad'
 
 export interface Forecast {
   balance: number
-  upcomingSubs: Upcoming[]
+  upcomingSubs: Upcoming[] // dépenses récurrentes à venir
   upcomingTotal: number
+  upcomingIncomes: Upcoming[] // revenus automatiques à venir
+  upcomingIncomeTotal: number
   dailyRate: number // dépenses variables moyennes par jour (centimes)
   daysLeft: number // jours restants, aujourd'hui inclus
   projectedSpend: number
@@ -46,14 +48,17 @@ export function forecast(txs: Transaction[], subs: Subscription[], offset: numbe
   const dim = daysInMonth(key)
   const day = Number(t.slice(8))
   const balance = balanceAt(txs, offset, t)
-  const upcomingSubs = upcoming(subs, addDays(t, 1), `${key}-${String(dim).padStart(2, '0')}`)
+  const upcomingAll = upcoming(subs, addDays(t, 1), `${key}-${String(dim).padStart(2, '0')}`)
+  const upcomingSubs = upcomingAll.filter((u) => !isIncome(u.sub))
+  const upcomingIncomes = upcomingAll.filter((u) => isIncome(u.sub))
   const upcomingTotal = upcomingSubs.reduce((s, u) => s + u.sub.amount, 0)
+  const upcomingIncomeTotal = upcomingIncomes.reduce((s, u) => s + u.sub.amount, 0)
   const rate = dailyRate(txs, t)
   const daysAfter = dim - day
   const projectedSpend = Math.round(rate * daysAfter)
-  const endBalance = balance - upcomingTotal - projectedSpend
+  const endBalance = balance - upcomingTotal + upcomingIncomeTotal - projectedSpend
   const daysLeft = daysAfter + 1
-  const perDay = (balance - upcomingTotal) / daysLeft
+  const perDay = (balance - upcomingTotal + upcomingIncomeTotal) / daysLeft
   const tone: Tone = perDay <= 0 ? 'bad' : rate === 0 || perDay >= rate ? 'good' : perDay >= rate * 0.5 ? 'warn' : 'bad'
 
   const curve: Forecast['curve'] = []
@@ -66,8 +71,8 @@ export function forecast(txs: Transaction[], subs: Subscription[], offset: numbe
     curve.push({ day: d, value: run, projected: false })
   }
   for (let d = day + 1; d <= dim; d++) {
-    const subsSoFar = upcomingSubs.filter((u) => Number(u.date.slice(8)) <= d).reduce((s, u) => s + u.sub.amount, 0)
-    curve.push({ day: d, value: Math.round(balance - rate * (d - day) - subsSoFar), projected: true })
+    const recurring = upcomingAll.filter((u) => Number(u.date.slice(8)) <= d).reduce((s, u) => s + signed(u.sub), 0)
+    curve.push({ day: d, value: Math.round(balance - rate * (d - day) + recurring), projected: true })
   }
-  return { balance, upcomingSubs, upcomingTotal, dailyRate: rate, daysLeft, projectedSpend, endBalance, perDay, tone, curve }
+  return { balance, upcomingSubs, upcomingTotal, upcomingIncomes, upcomingIncomeTotal, dailyRate: rate, daysLeft, projectedSpend, endBalance, perDay, tone, curve }
 }
