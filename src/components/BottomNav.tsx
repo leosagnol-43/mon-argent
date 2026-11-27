@@ -5,7 +5,7 @@ export type Tab = 'accueil' | 'historique' | 'abonnements' | 'previsions' | 'reg
 const ITEMS: { tab: Tab; label: string; icon: IconName }[] = [
   { tab: 'accueil', label: 'Accueil', icon: 'home' },
   { tab: 'historique', label: 'Historique', icon: 'list' },
-  { tab: 'abonnements', label: 'Abos', icon: 'repeat' },
+  { tab: 'abonnements', label: 'Récurrents', icon: 'repeat' },
   { tab: 'previsions', label: 'Prévisions', icon: 'trend' },
 ]
 

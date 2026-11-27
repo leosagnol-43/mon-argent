@@ -25,6 +25,7 @@ export interface Store extends State {
   learn: (label: string, categoryId: string) => void
   forgetRule: (key: string) => void
   saveSubscription: (s: Subscription) => void
+  addRecurring: (s: Subscription) => Transaction | null
   deleteSubscription: (id: string) => void
   acceptSuggestion: (s: SubSuggestion) => void
   dismissSuggestion: (key: string) => void
@@ -151,6 +152,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         set({ subscriptions: exists ? ref.current.subscriptions.map((x) => (x.id === s.id ? s : x)) : [...ref.current.subscriptions, s] })
         DB.putMany('subscriptions', [s])
         runDue()
+      },
+      /** Crée la récurrence et, si sa 1ère date est passée, l'opération correspondante. */
+      addRecurring: (s: Subscription) => {
+        let tx: Transaction | null = null
+        let sub = s
+        if (s.startDate <= today()) {
+          tx = { id: uid(), amount: s.amount, type: s.type ?? 'expense', label: s.name, categoryId: s.categoryId, date: s.startDate, createdAt: Date.now(), subscriptionId: s.id }
+          sub = { ...s, lastGenerated: s.startDate }
+          set({ transactions: [...ref.current.transactions, tx] })
+          DB.putMany('transactions', [tx])
+        }
+        set({ subscriptions: [...ref.current.subscriptions, sub] })
+        DB.putMany('subscriptions', [sub])
+        runDue()
+        return tx
       },
       deleteSubscription: (id: string) => {
         set({ subscriptions: ref.current.subscriptions.filter((x) => x.id !== id) })

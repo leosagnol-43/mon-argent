@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { CategoryBadge, CategoryGrid } from '../components/CategoryGrid'
 import { Icon } from '../components/icons'
 import { PageHeader } from '../components/PageHeader'
-import { Empty, Segmented, Sheet, useToast } from '../components/ui'
+import { Segmented, Sheet, useToast } from '../components/ui'
 import { getCategory } from '../lib/categories'
 import { addDays, daysBetween, shortDate, today } from '../lib/dates'
 import { money, uid } from '../lib/format'
@@ -31,12 +31,8 @@ export function Subscriptions() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Abonnements"
-        right={
-          <button onClick={() => setEditing('expense')} className="btn-primary mb-1 !rounded-full !py-2.5">
-            <Icon name="plus" size={18} /> Ajouter
-          </button>
-        }
+        title="Récurrents"
+        subtitle="Comptés automatiquement"
       />
 
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-fuchsia-500 to-indigo-600 p-5 text-white shadow-xl shadow-fuchsia-600/20">
@@ -104,6 +100,7 @@ export function Subscriptions() {
       )}
 
       <div className="card !px-2">
+        <h2 className="px-2 pb-1 font-bold">Dépenses récurrentes</h2>
         {sorted.length ? (
           sorted.map((s) => {
             const next = nextOccurrence(s)
@@ -125,7 +122,7 @@ export function Subscriptions() {
             )
           })
         ) : (
-          <Empty icon="🔁" title="Aucun abonnement" text="Ajoute ton loyer, Netflix, ton forfait… Ils seront comptés automatiquement chaque mois." />
+          <p className="px-2 py-3 text-sm muted">Loyer, Netflix, forfait… Ajoute-les avec le + en activant 🔁 Récurrent.</p>
         )}
       </div>
       <div className="card !px-2">
@@ -134,9 +131,6 @@ export function Subscriptions() {
             <h2 className="font-bold">Revenus automatiques</h2>
             {incomes.length > 0 && <div className="text-xs muted">+{money(incomePerMonth, { round: true })} par mois, ajoutés tout seuls</div>}
           </div>
-          <button onClick={() => setEditing('income')} className="chip bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-            <Icon name="plus" size={16} /> Revenu
-          </button>
         </div>
         {incomes.length ? (
           incomes.map((s) => {
@@ -156,11 +150,11 @@ export function Subscriptions() {
             )
           })
         ) : (
-          <p className="px-2 py-3 text-sm muted">Salaire, CAF, APL, pension… Ajoute-les une fois : ils seront comptés automatiquement chaque mois.</p>
+          <p className="px-2 py-3 text-sm muted">Salaire, CAF, APL… Ajoute-les avec le + : choisis « + Revenu » et active 🔁 Récurrent.</p>
         )}
       </div>
 
-      <p className="px-2 text-center text-xs muted">Astuce : ajoute aussi ton loyer et tes factures récurrentes ici, les prévisions seront plus justes.</p>
+      <p className="px-2 text-center text-xs muted">Astuce : tape « +1950 salaire tous les mois » dans le + et c'est réglé. Appuie sur une ligne pour la modifier.</p>
 
       {editing && <SubEditor sub={typeof editing === 'string' ? null : editing} initialType={typeof editing === 'string' ? editing : editing.type ?? 'expense'} onClose={() => setEditing(null)} />}
     </div>

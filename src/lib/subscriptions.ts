@@ -24,7 +24,11 @@ export function occurrences(sub: Subscription, from: string, to: string): string
   return out
 }
 
-export const nextOccurrence = (sub: Subscription, from = today()) => occurrences(sub, from, addDays(from, 400))[0]
+/** Prochaine échéance pas encore comptée. */
+export const nextOccurrence = (sub: Subscription, from = today()) => {
+  const start = sub.lastGenerated && sub.lastGenerated >= from ? addDays(sub.lastGenerated, 1) : from
+  return occurrences(sub, start, addDays(start, 400))[0]
+}
 
 export const monthlyCost = (s: Subscription) =>
   s.frequency === 'weekly' ? (s.amount * 52) / 12 : s.frequency === 'yearly' ? s.amount / 12 : s.amount

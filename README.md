@@ -20,6 +20,9 @@ npm run preview    # sert dist/ → http://localhost:4173
 | `45,90 carrefour` | −45,90 € · Courses |
 | `+1200 salaire` | +1 200 € · Revenus |
 | `hier 8 pain` / `3/11 20 essence` | date reconnue |
+| `+1950 salaire tous les mois` | revenu récurrent, ajouté seul chaque mois |
+
+Dans le +, les boutons **− Dépense / + Revenu** et **🔁 Récurrent** (chaque mois / semaine / année) sont préremplis d'après le texte. Les récurrents se modifient dans l'onglet **Récurrents**.
 
 Corrige une catégorie (dans l'aperçu ou en modifiant une opération) : l'appli s'en souvient pour ce libellé.
 

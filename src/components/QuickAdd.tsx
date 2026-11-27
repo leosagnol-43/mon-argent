@@ -1,11 +1,12 @@
 import { forwardRef, useMemo, useState } from 'react'
 import { CATEGORIES, getCategory } from '../lib/categories'
-import { addDays, shortDate, today } from '../lib/dates'
-import { money, normalize } from '../lib/format'
+import type { Frequency, TxType } from '../types'
+import { addDays, fromISO, shortDate, today, weekday } from '../lib/dates'
+import { money, normalize, uid } from '../lib/format'
 import { parseQuick } from '../lib/parse'
 import { useStore } from '../store'
 import { Icon } from './icons'
-import { useToast } from './ui'
+import { Segmented, useToast } from './ui'
 import { useDark } from './useDark'
 
 interface Suggestion {
@@ -16,18 +17,32 @@ interface Suggestion {
   count: number
 }
 
+const WD = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
+/** « Chaque mois, le 27 » / « Chaque semaine, le jeudi » / « Chaque année, le 27 nov. » */
+export function recurLabel(f: Frequency, d: string) {
+  const day = Number(d.slice(8))
+  if (f === 'weekly') return `Chaque ${WD[weekday(d)]}`
+  if (f === 'yearly') return `Chaque année, le ${new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' }).format(fromISO(d))}`
+  return `Chaque mois, le ${day === 1 ? '1er' : day}`
+}
+
 /** Saisie éclair : un seul champ, l'appli devine montant, libellé et catégorie. */
 export const QuickAdd = forwardRef<HTMLInputElement, { open: boolean; onClose: () => void }>(function QuickAdd({ open, onClose }, inputRef) {
-  const { rules, transactions, addTransaction, deleteTransaction, learn } = useStore()
+  const { rules, transactions, addTransaction, deleteTransaction, learn, addRecurring, deleteSubscription } = useStore()
   const toast = useToast()
   const dark = useDark()
   const [text, setText] = useState('')
   const [date, setDate] = useState<string | null>(null)
   const [catOverride, setCatOverride] = useState<string | null>(null)
+  const [typeOverride, setTypeOverride] = useState<TxType | null>(null)
+  const [recurOverride, setRecurOverride] = useState<Frequency | false | null>(null)
 
   const parsed = useMemo(() => parseQuick(text, rules), [text, rules])
-  const categoryId = catOverride ?? parsed.categoryId
-  const type = catOverride ? getCategory(catOverride).kind : parsed.type
+  // Type : choisi à la main, sinon déduit de la catégorie ou du texte (« + » = revenu)
+  const type: TxType = typeOverride ?? (catOverride ? getCategory(catOverride).kind : parsed.type)
+  const guessedCat = catOverride ?? parsed.categoryId
+  const categoryId = type === 'income' ? (getCategory(guessedCat).kind === 'income' ? guessedCat : 'revenus') : getCategory(guessedCat).kind === 'expense' ? guessedCat : 'autres'
+  const recurring: Frequency | null = recurOverride === false ? null : (recurOverride ?? parsed.recurring)
   const finalDate = date ?? parsed.date ?? today()
   const canSave = !!parsed.amount && parsed.amount > 0
 
@@ -66,6 +81,8 @@ export const QuickAdd = forwardRef<HTMLInputElement, { open: boolean; onClose: (
     setText('')
     setDate(null)
     setCatOverride(null)
+    setTypeOverride(null)
+    setRecurOverride(null)
   }
   const close = () => {
     reset()
@@ -82,11 +99,39 @@ export const QuickAdd = forwardRef<HTMLInputElement, { open: boolean; onClose: (
     if (navigator.vibrate) navigator.vibrate(12)
   }
 
+  const saveRecurring = (label: string, frequency: Frequency) => {
+    const d = finalDate
+    const name = label || getCategory(categoryId).name
+    const sub = {
+      id: uid(),
+      name,
+      amount: parsed.amount!,
+      type: type === 'income' ? ('income' as const) : undefined,
+      frequency,
+      day: frequency === 'weekly' ? weekday(d) + 1 : Number(d.slice(8)),
+      month: frequency === 'yearly' ? Number(d.slice(5, 7)) : undefined,
+      categoryId: type === 'expense' && categoryId === 'autres' ? 'abonnements' : categoryId,
+      startDate: d,
+      lastUsed: today(),
+      active: true,
+    }
+    const tx = addRecurring(sub)
+    toast(`🔁 ${name} ${type === 'income' ? '+' : '−'}${money(sub.amount)} ${recurLabel(frequency, d).toLowerCase()}`, {
+      label: 'Annuler',
+      run: () => {
+        deleteSubscription(sub.id)
+        if (tx) deleteTransaction(tx.id)
+      },
+    })
+    if (navigator.vibrate) navigator.vibrate(12)
+  }
+
   const save = () => {
     if (!canSave) return
     const label = parsed.label
     if (catOverride && label) learn(label, catOverride)
-    commit({ amount: parsed.amount!, label, categoryId, type }, finalDate)
+    if (recurring) saveRecurring(label, recurring)
+    else commit({ amount: parsed.amount!, label, categoryId, type }, finalDate)
     close()
   }
 
@@ -126,6 +171,7 @@ export const QuickAdd = forwardRef<HTMLInputElement, { open: boolean; onClose: (
               onChange={(e) => {
                 setText(e.target.value)
                 setCatOverride(null)
+                if (!e.target.value) setTypeOverride(null)
               }}
               onKeyDown={(e) => e.key === 'Escape' && close()}
               tabIndex={open ? 0 : -1}
@@ -147,7 +193,7 @@ export const QuickAdd = forwardRef<HTMLInputElement, { open: boolean; onClose: (
             <div className="min-w-0 flex-1">
               <div className="truncate font-semibold">{parsed.label || (text ? cat.name : 'Tape un montant et un libellé')}</div>
               <div className="text-xs muted">
-                {cat.name} · {shortDate(finalDate)}
+                {cat.name} · {recurring ? `🔁 ${recurLabel(recurring, finalDate).toLowerCase()}` : shortDate(finalDate)}
               </div>
             </div>
             <div className={`num text-2xl font-bold ${type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : ''}`}>
@@ -155,9 +201,50 @@ export const QuickAdd = forwardRef<HTMLInputElement, { open: boolean; onClose: (
             </div>
           </div>
 
+          {/* Dépense / revenu + récurrence */}
+          <div className="mt-3 flex items-center gap-2">
+            <div className="flex-1">
+              <Segmented<TxType>
+                value={type}
+                onChange={(t) => {
+                  setTypeOverride(t)
+                  setCatOverride(null)
+                }}
+                options={[
+                  { value: 'expense', label: '− Dépense' },
+                  { value: 'income', label: '+ Revenu' },
+                ]}
+              />
+            </div>
+            <button
+              type="button"
+              tabIndex={open ? 0 : -1}
+              onClick={() => setRecurOverride(recurring ? false : 'monthly')}
+              className={`flex h-[44px] items-center gap-1.5 rounded-2xl px-3 text-sm font-semibold transition active:scale-95 ${recurring ? 'bg-sky-500 text-white' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}
+              aria-pressed={!!recurring}
+            >
+              🔁 Récurrent
+            </button>
+          </div>
+          {recurring && (
+            <div className="mt-2 flex animate-fade flex-wrap gap-2">
+              {(['monthly', 'weekly', 'yearly'] as Frequency[]).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  tabIndex={open ? 0 : -1}
+                  onClick={() => setRecurOverride(f)}
+                  className={`chip ${recurring === f ? 'bg-sky-500/15 text-sky-700 ring-1 ring-sky-500 dark:text-sky-300' : 'bg-slate-100 dark:bg-white/10'}`}
+                >
+                  {recurLabel(f, finalDate)}
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* Catégorie */}
-          <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">
-            {CATEGORIES.map((c) => {
+          <div className={`no-scrollbar -mx-4 mt-3 gap-2 overflow-x-auto px-4 ${type === 'expense' ? 'flex' : 'hidden'}`}>
+            {CATEGORIES.filter((c) => c.kind === type).map((c) => {
               const on = c.id === categoryId
               const col = dark ? c.dark : c.color
               return (
@@ -177,6 +264,7 @@ export const QuickAdd = forwardRef<HTMLInputElement, { open: boolean; onClose: (
 
           {/* Date */}
           <div className="mt-2 flex items-center gap-2">
+            {recurring && <span className="text-xs font-semibold muted">1re fois</span>}
             {[
               { l: "Aujourd'hui", d: today() },
               { l: 'Hier', d: addDays(today(), -1) },
