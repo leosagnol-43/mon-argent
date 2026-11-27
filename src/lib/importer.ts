@@ -37,8 +37,12 @@ export interface ParsedFile {
 /* ---------- Lecture du fichier (UTF-8 ou Windows-1252, fréquent dans les banques) ---------- */
 export async function readText(file: File) {
   const buf = await file.arrayBuffer()
-  const utf8 = new TextDecoder('utf-8').decode(buf)
-  return utf8.includes(String.fromCharCode(0xfffd)) ? new TextDecoder('windows-1252').decode(buf) : utf8.replace(new RegExp('^' + String.fromCharCode(0xfeff)), '')
+  try {
+    // décodage strict : échoue si le fichier n'est pas de l'UTF-8 valide
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(buf)
+  } catch {
+    return new TextDecoder('windows-1252').decode(buf)
+  }
 }
 
 /* ---------- Dates ---------- */
