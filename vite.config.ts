@@ -2,10 +2,19 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { viteSingleFile } from 'vite-plugin-singlefile'
 
-export default defineConfig({
+// `vite build --mode artifact` : un seul fichier HTML, sans service worker (aperçu en ligne).
+const pwaStub = {
+  name: 'pwa-stub',
+  resolveId: (id: string) => (id === 'virtual:pwa-register' ? '\0pwa-stub' : null),
+  load: (id: string) => (id === '\0pwa-stub' ? 'export const registerSW = () => () => {}' : null),
+}
+
+export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: [
+  build: mode === 'artifact' ? { outDir: 'dist-artifact' } : undefined,
+  plugins: mode === 'artifact' ? [react(), tailwindcss(), pwaStub, viteSingleFile()] : [
     react(),
     tailwindcss(),
     VitePWA({
@@ -31,4 +40,4 @@ export default defineConfig({
       workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
     }),
   ],
-})
+}))

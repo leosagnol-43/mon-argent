@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Icon } from '../components/icons'
 import { PageHeader } from '../components/PageHeader'
 import { Segmented, useToast } from '../components/ui'
-import { downloadBackup, readBackup } from '../lib/backup'
+import { downloadBackup, readBackup, type Backup } from '../lib/backup'
 import { getCategory } from '../lib/categories'
 import { balanceAt } from '../lib/stats'
 import { money } from '../lib/format'
@@ -15,21 +15,20 @@ export function Settings({ onBack }: { onBack: () => void }) {
   const file = useRef<HTMLInputElement>(null)
   const current = balanceAt(s.transactions, s.settings.balanceOffset)
   const [bal, setBal] = useState('')
+  const [pending, setPending] = useState<Backup | null>(null)
+  const [confirmReset, setConfirmReset] = useState(false)
   const rules = [...s.rules.entries()].sort((a, b) => a[0].localeCompare(b[0]))
 
-  const exportNow = () => {
-    downloadBackup({ transactions: s.transactions, subscriptions: s.subscriptions, rules: rules.map(([key, categoryId]) => ({ key, categoryId })), settings: s.settings })
-    toast('Sauvegarde téléchargée')
+  const exportNow = async () => {
+    const ok = await downloadBackup({ transactions: s.transactions, subscriptions: s.subscriptions, rules: rules.map(([key, categoryId]) => ({ key, categoryId })), settings: s.settings })
+    toast(ok ? 'Sauvegarde téléchargée' : "Téléchargement annulé ou indisponible ici")
   }
   const importFile = async (f: File | undefined) => {
     if (!f) return
     try {
-      const b = await readBackup(f)
-      if (!confirm(`Remplacer toutes tes données par cette sauvegarde (${b.transactions.length} opérations, ${b.subscriptions.length} abonnements) ?`)) return
-      await s.importBackup(b)
-      toast('Sauvegarde restaurée ✓')
+      setPending(await readBackup(f))
     } catch (e) {
-      alert((e as Error).message || 'Fichier illisible.')
+      toast((e as Error).message || 'Fichier illisible.')
     } finally {
       if (file.current) file.current.value = ''
     }
@@ -89,6 +88,28 @@ export function Settings({ onBack }: { onBack: () => void }) {
             <Icon name="upload" size={18} /> Importer
           </button>
         </div>
+        {pending && (
+          <div className="mt-3 rounded-2xl bg-amber-400/15 p-3 text-sm ring-1 ring-amber-500/25">
+            <p>
+              Remplacer toutes tes données par cette sauvegarde ({pending.transactions.length} opérations, {pending.subscriptions.length} abonnements) ?
+            </p>
+            <div className="mt-2 flex gap-2">
+              <button className="btn-soft flex-1 !py-2" onClick={() => setPending(null)}>
+                Annuler
+              </button>
+              <button
+                className="btn-primary flex-1 !py-2"
+                onClick={async () => {
+                  await s.importBackup(pending)
+                  setPending(null)
+                  toast('Sauvegarde restaurée ✓')
+                }}
+              >
+                Remplacer
+              </button>
+            </div>
+          </div>
+        )}
         <input ref={file} type="file" accept="application/json,.json" className="hidden" onChange={(e) => importFile(e.target.files?.[0])} />
       </Section>
 
@@ -138,13 +159,14 @@ export function Settings({ onBack }: { onBack: () => void }) {
           <button
             className="btn-danger w-full"
             onClick={() => {
-              if (confirm('Tout effacer définitivement ? Pense à exporter une sauvegarde avant.')) {
-                s.resetAll()
-                toast('Tout a été effacé')
-              }
+              if (!confirmReset) return setConfirmReset(true)
+              s.resetAll()
+              setConfirmReset(false)
+              toast('Tout a été effacé')
             }}
+            onBlur={() => setConfirmReset(false)}
           >
-            <Icon name="trash" size={18} /> Tout effacer
+            <Icon name="trash" size={18} /> {confirmReset ? 'Appuie encore pour tout effacer' : 'Tout effacer'}
           </button>
         </div>
       </Section>
